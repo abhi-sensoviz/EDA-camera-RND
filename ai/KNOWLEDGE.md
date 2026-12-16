@@ -104,4 +104,5 @@ The full table is in the pin-mapping file, section 7.
 - **Camera:** `eth0` static 192.168.1.10/24 (factory) and no Wi-Fi. SSH uses the factory account from EDATEC's manual; change it. VNC is WayVNC on port 5900 (use `xtigervncviewer`; Remmina failed to negotiate).
 - **Lab PC:** reaches the camera from its wired port with a 192.168.1.11/24 address. For internet, share the PC's connection with NetworkManager "shared" mode (`docs/ED-AIC3000_Ubuntu_Internet_Sharing_Setup_Guide.txt` in the backup folder).
 - **Camera clock:** about 106 days behind with no internet (no NTP), so `apt` rejects package lists until it syncs.
+- **RTC:** `rtc0` has no backup battery and reads 1970 at boot. Without NTP the clock resumes from the time saved at the last shutdown, so it falls behind by every power-off. Seen 28 days behind on 2026-12-16. File dates and log times on the camera are unreliable until it syncs.
 - **Full eMMC backup and flashing:** build `rpiboot` from `github.com/raspberrypi/usbboot` (`tools/usbboot`, pinned as a submodule). Run `sudo ./rpiboot -d mass-storage-gadget64` while holding **TRIG** at power-on; `tools/backup_emmc.sh` automates the backup.

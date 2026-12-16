@@ -107,3 +107,35 @@ repository `EDA-camera-RND`. The items kept local only:
 
 The excluded files stay locally as `*.private.*` copies and in ignored paths
 (see `.gitignore`).
+
+## 12. Slow web UI, full disk, clock and mDNS (2026-12-16)
+
+**Asked:** why the application's web UI was slow to take control of the
+camera, whether the camera runs the latest application code, and to free
+space and fix what was found. The application side is summarised here; its
+details are in `APP_2026-12-16.private.md` (local only).
+
+**Found and done:**
+- **Slow UI:** the application's own data store had grown to 8.6 GB. Every
+  page load read all of it from eMMC, freezing the application for about 50 s.
+  It was fixed in the private repository and deployed; the store is now 6.4 MB.
+- **Disk:** 93% full (2 GB free). 6.6 GB was failed-inspection frames saved
+  with no limit, 8.6 GB the data store above. Both were archived to the PC and
+  cleared, along with the apt cache. Now **38%** (17 GB free).
+  - **Lesson:** on a nearly full disk, a large SQLite `DELETE` in WAL mode
+    needs free space roughly the size of what it deletes. One wrote 2.1 GB of
+    WAL, filled the disk to 100% and was rolled back. Copy the rows you keep
+    into a new file instead.
+- **mDNS:** the unit publishing the camera's name gave up when there was no
+  default route (the camera wired straight to a PC), and `avahi-publish` was
+  not installed at all. The unit now falls back to the eth0 address, and
+  `avahi-utils` 0.8-16 was installed from the Debian trixie archive (signature
+  and hashes checked). The camera now answers to its name.
+- **Clock:** the camera was 28 days behind (18 Nov on 16 Dec). The RTC has no
+  backup battery (`rtc0` reads 1970). With no default route there is no NTP,
+  so the clock resumes from the last saved time at each boot. Left as is for
+  now (see `OPEN_ITEMS.md`).
+- **Camera frames:** about one capture a minute got no frame within 720 ms
+  during continuous inspection. The kernel logged no CSI errors and the
+  application's stream restart and retry recovered every time. Still to
+  investigate (see `OPEN_ITEMS.md`).

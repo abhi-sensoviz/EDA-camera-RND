@@ -17,6 +17,11 @@
 4. **RS232 on `/dev/com1`.** Confirm with a TX-to-RX loopback on M12 pins 11/12.
 5. **Lens optical settle time.** 0.12 s plus 2 dropped frames works, but the real minimum is unmeasured. Measure it by stepping the code and capturing frames rapidly.
 6. **libgpiod v2 C example** in the developer guide. Compile and run it on Trixie (Bookworm ships v1).
+7. **Lost frames during continuous inspection (2026-12-16).**
+   - About one capture a minute got no frame within 720 ms. The application restarted the stream and the retry succeeded every time.
+   - Each one cost a cycle about 1 s.
+   - No CSI or kernel errors and no throttling (`get_throttled=0x0`); only a stream restart ("link rate of 900 Mbps") in `dmesg` at each.
+   - Suspected: the area light switching on for the flash. Repeat with the lights off, then with the flash at a fixed delay, to see if it follows the light.
 
 ## Work not started
 
@@ -26,6 +31,14 @@
 - **Pass/fail indication** through the laser, status LEDs and fault LED (GPIO 13 / 16 / 7 / 21).
 - **Trixie migration:** see `OS_MIGRATION_PLAN.md`. Steps 0–4 are **done** (Trixie is flashed, networked and hardware-checked; see the plan's progress table). The step-0 image in `os-backup/` is local only; keep a private second copy.
 - **Internet for the camera:** done. `AIC3000-Share` on this PC now shares on 192.168.1.1; the camera keeps a fixed 192.168.1.10 and gets internet by DHCP.
+  - **Not active on 2026-12-16:** the PC's wired port was on 192.168.1.11 and the camera had no default route, so no internet and no NTP.
+- **Camera clock (deferred 2026-12-16).**
+  - The RTC has no backup battery (`/sys/class/rtc/rtc0` reads 1970). Each boot resumes from the time saved at the last shutdown, so the clock falls behind by every power-off. It was 28 days behind.
+  - Options:
+    - re-enable the share above, so the camera gets NTP;
+    - or serve NTP from the PC the camera is wired to (chrony with `allow 192.168.1.0/24`, and the camera's timesyncd pointed at it);
+    - or fit an RTC battery.
+- **Master image: add `avahi-utils`.** The application's mDNS unit needs `avahi-publish`, and the image did not have it. It was installed by hand on 2026-12-16 (0.8-16, Debian trixie arm64).
 - **Lens driver identity:** ask EDATEC support for the part number, and the meaning of register `0x0028`.
 
 ## Risks and cautions
