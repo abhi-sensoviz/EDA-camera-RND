@@ -139,3 +139,19 @@ details are in `APP_2026-12-16.private.md` (local only).
   during continuous inspection. The kernel logged no CSI errors and the
   application's stream restart and retry recovered every time. Still to
   investigate (see `OPEN_ITEMS.md`).
+- **Dispatch clean:** first a full live backup of the eMMC
+  (`predispatch-live-20261216-1648`, 4.5 GB, checksum verified; deleted once
+  master v1.2 was captured). Then the run history, logs, saved frames, the
+  journal, shell histories and caches were cleared, keeping the setup (models,
+  taught data, login, keys, TLS, the field SSH key). Not the golden-image
+  seal. Services came back up and the disk is at 38%. The temporary
+  passwordless-sudo rule was removed, and `sudo -n` now fails.
+- **Master v1.2, to burn onto five more cameras:** the program's saved
+  features were removed, and the taught data and history were cleared again.
+  147 unused desktop packages were removed; Chromium, VNC and every build
+  dependency were kept. A from-scratch build on the camera passed (527 steps,
+  15 min). Captured as `master-v1.2-live-20261216-1736` (4.44 GB, checksum
+  verified; see `master-os-backup/README.md`). Every clone keeps the master's
+  hostname, keys and 192.168.1.10: fine one camera per network, otherwise
+  change each camera's address or use a sealed golden image. The temporary
+  sudo rule was removed again.
