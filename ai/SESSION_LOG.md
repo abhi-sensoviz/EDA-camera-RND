@@ -193,3 +193,31 @@ only).
   and a normal restart is not reported as a crash. The temporary sudo rule was
   removed again; `sudo -n` fails.
 - The camera clock is still about a month behind (left as is).
+
+## 14. Camera clock, and master v1.3 in minimum size (2026-12-17)
+
+**Asked:** a fix for the camera clock running about a month behind; then a
+new master image to burn more cameras, as small as possible and grown on
+each camera afterwards. The application side is in
+`APP_2026-12-17.private.md` (local only).
+
+**Found and done:**
+- **Clock:** the RTC has no backup battery (it reads 1970 at every boot) and
+  the line network has no time server, so after a power cut the camera
+  carries on from the time it last saved and falls behind by every
+  switched-off spell. The application can now set the camera clock from the
+  browser's ("Set camera clock to this computer's time" on the System page
+  and in the Reports clock warning), for engineers, with sessions and the
+  control lease kept across the step. The service may set the clock and
+  nothing else. Set on the master the same day. A clock battery, if the
+  carrier has a socket for one, would make it unnecessary.
+- **Dispatch clean before capture:** run history, reports, logs, saved
+  images, journal, shell histories and caches cleared; every uploaded AI model
+  (10, 655 MB) removed on request; setup, login and keys kept.
+- **Master v1.3:** the master is a 64 GB unit, so the live capture is the
+  whole 62 GB eMMC, which a 32 GB camera cannot take and which takes about an
+  hour per camera to write and verify. From it, a minimum-size image was made
+  on the PC: the same files, root partition shrunk to 12 GiB (3 GiB free),
+  13.4 GB in all. `flash_emmc.sh` grows it into the rest of a 32 GB or 64 GB
+  eMMC after the verify (rehearsed on a sparse 32 GB file: 28.6 GiB, clean).
+  See `master-os-backup/README.md` ("Minimum-size images").

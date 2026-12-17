@@ -1,0 +1,8 @@
+NAME         SIZE TYPE FSTYPE LABEL  PARTUUID                             MOUNTPOINT
+image       12.5G disk
+├─p1         512M part vfat   bootfs be56c0c8-01                          /boot/firmware
+└─p2          12G part ext4   rootfs be56c0c8-02                          /
+Root partition shrunk from 57.8G (live capture aic3000-emmc-trixie-master-v1.3-live-20261217-1731);
+tools/flash_emmc.sh grows it into the rest of a 32 GB or 64 GB eMMC after the verify.
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+6.18.50+rpt-rpi-2712
