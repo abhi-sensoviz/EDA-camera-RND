@@ -70,8 +70,23 @@ sleep 3   # let the partitions settle (and the desktop auto-mount, which we undo
 # --- refuse anything that is not clearly the camera's eMMC ------------------
 tran=$(lsblk -dn -o TRAN "$DEV" | tr -d ' ')
 size=$(lsblk -bdn -o SIZE "$DEV" | tr -d ' ')
+ident="$(lsblk -dn -o VENDOR "$DEV") $(lsblk -dn -o MODEL "$DEV")"
 [ "$tran" = usb ] || die "$DEV is not a USB disk (transport '$tran')"
-[ "$size" -ge 25000000000 ] && [ "$size" -le 40000000000 ] || die "$DEV is $size bytes; the camera eMMC is ~31 GB"
+# rpiboot's mass-storage gadget names the disk; a USB stick of the same size
+# does not, so this is what tells the camera apart from one.
+case "$ident" in
+    *mmcblk0*|*"Raspberry Pi multi-function"*) ;;
+    *) die "$DEV is not the camera in flashing mode (it reports '$ident')" ;;
+esac
+# ED-AIC3000 units come with a 32 GB or a 64 GB eMMC.
+if [ "$size" -ge 25000000000 ] && [ "$size" -le 40000000000 ]; then
+    EMMC="32 GB"
+elif [ "$size" -ge 55000000000 ] && [ "$size" -le 70000000000 ]; then
+    EMMC="64 GB"
+else
+    die "$DEV is $size bytes; the camera eMMC is 32 GB or 64 GB"
+fi
+info "camera eMMC: $EMMC"
 if lsblk -ln -o MOUNTPOINT "$DEV" | grep -qxE '/|/boot|/boot/efi|/home|/usr|/var'; then
     die "$DEV holds a system mount point of THIS PC - refusing"
 fi
@@ -120,3 +135,15 @@ cat <<'EOF'
   A golden image gives the unit its own name and keys on this first boot
   (allow a minute); see ED-AIC3000_GOLDEN_IMAGE.md for the checks.
 EOF
+if [ $((size - bytes)) -gt 1000000000 ]; then
+    cat <<EOF
+
+  This eMMC ($EMMC) is larger than the image: the root partition still ends
+  where the image ends, and the rest is unused. To use it, once the camera
+  has booted, run on the camera (safe while it runs):
+
+    echo ', +' | sudo sfdisk --no-reread -N 2 /dev/mmcblk0
+    sudo partx -u /dev/mmcblk0
+    sudo resize2fs /dev/mmcblk0p2
+EOF
+fi

@@ -71,7 +71,11 @@ writes to the camera's disk. It can be started from any folder: it finds
 `rpiboot` next to itself.
 
 **Hardware:** a USB-C data cable and the camera's 24 V supply. The camera must
-be an ED-AIC3000 with the 32 GB eMMC; the script refuses other disk sizes.
+be an ED-AIC3000 with a 32 GB or a 64 GB eMMC; the script refuses other disk
+sizes, and any disk that does not identify itself as the camera in flashing
+mode. On a 64 GB unit the image fills the first 31 GB; the script ends by
+printing the three commands that grow the root partition into the rest, run
+on the camera once it has booted.
 
 ### Steps
 
