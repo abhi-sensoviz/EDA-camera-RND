@@ -155,3 +155,41 @@ details are in `APP_2026-12-16.private.md` (local only).
   hostname, keys and 192.168.1.10: fine one camera per network, otherwise
   change each camera's address or use a sealed golden image. The temporary
   sudo rule was removed again.
+
+## 13. 64 GB units, and storage the operator controls (2026-12-17)
+
+**Asked:** why flashing the master image onto a 64 GB unit failed, whether
+the disk then needs growing, and how saved images and logs grow. Then: make
+everything that grows on the camera limited and controllable from the
+application's web UI, keep a system log for crashes, add an inspection report
+(which feature failed, with which algorithm and what it measured, fail rate),
+and deploy it. The application side is in `APP_2026-12-17.private.md` (local
+only).
+
+**Found and done:**
+- **64 GB units:** `tools/flash_emmc.sh` accepted only the 32 GB eMMC. It now
+  accepts both sizes and, on a 64 GB unit, grows the root partition after the
+  verify (see `master-os-backup/README.md`). `df -h` then shows 56–57G for
+  the root filesystem: the eMMC holds 62.6 billion bytes (58.3 GiB, and `df`
+  counts in GiB), less the boot partition and filesystem overhead.
+- **What could fill the disk:** saved inspection images were only trimmed at
+  startup, the application log was never rotated, OCR training crops and the
+  command audit table had no limit. All four are now bounded.
+- **New in the application** (built in its private repository and deployed):
+  - **Saved images:** a size limit set in the web UI (default 2 GiB), oldest
+    deleted first, and nothing written when the disk has under 2 GiB free.
+    Browse, view, download and delete from the browser.
+  - **System log:** kept on disk in rotating files with a size limit (default
+    50 MiB) and an on/off switch. Crashes are written with a backtrace, and a
+    run that ended without a clean stop (crash, power cut, kill, out of
+    memory) is detected at the next start and listed.
+  - **Inspection report:** every part with its result and, per feature, the
+    algorithm, verdict, measured value and limits. Summary by time range
+    (fail rate, failures by feature, trend), part list, CSV and PDF export,
+    delete by range or all, on/off switch and a part limit.
+- **Deployed on the camera:** built natively, 40 of 41 tests passed (the
+  failing one predates this work), installed and restarted. Checked: the new
+  pages are served, the routes answer, the log and report files are written,
+  and a normal restart is not reported as a crash. The temporary sudo rule was
+  removed again; `sudo -n` fails.
+- The camera clock is still about a month behind (left as is).
