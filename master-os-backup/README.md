@@ -73,9 +73,12 @@ writes to the camera's disk. It can be started from any folder: it finds
 **Hardware:** a USB-C data cable and the camera's 24 V supply. The camera must
 be an ED-AIC3000 with a 32 GB or a 64 GB eMMC; the script refuses other disk
 sizes, and any disk that does not identify itself as the camera in flashing
-mode. On a 64 GB unit the image fills the first 31 GB; the script ends by
-printing the three commands that grow the root partition into the rest, run
-on the camera once it has booted.
+mode. On a 64 GB unit, after the verify, the script grows the root
+partition and its filesystem into the rest of the eMMC and checks it (about
+57 GiB for the root filesystem instead of 29). That needs `e2fsck` 1.47 or
+newer on the PC; with an older one, or if a step fails, the script prints
+three commands that do the same on the camera once it has booted, safe
+while it runs.
 
 ### Steps
 

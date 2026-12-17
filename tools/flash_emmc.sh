@@ -97,10 +97,17 @@ echo
 read -r -p "ERASE $DEV ($((size / 1000000)) MB) and write $(basename "$IMG")? Type YES: " ans
 [ "$ans" = YES ] || die "cancelled"
 
-for part in $(lsblk -ln -o NAME,MOUNTPOINT "$DEV" | awk 'NF==2 {print $1}'); do
-    info "unmounting auto-mounted /dev/$part"
-    umount "/dev/$part"
-done
+# The desktop auto-mounts the camera's partitions whenever they (re)appear:
+# when it connects, and again when a write makes the kernel re-read them.
+unmount_camera() {
+    udevadm settle 2>/dev/null || true
+    sleep 2
+    for part in $(lsblk -ln -o NAME,MOUNTPOINT "$DEV" | awk 'NF==2 {print $1}'); do
+        info "unmounting auto-mounted /dev/$part"
+        umount "/dev/$part"
+    done
+}
+unmount_camera
 
 # --- write ------------------------------------------------------------------
 COUNT=$(mktemp)
@@ -115,6 +122,7 @@ bytes=$(tr -d ' ' < "$COUNT")
 [ "$bytes" -le "$size" ] || die "the image ($bytes bytes) is larger than the eMMC ($size bytes)"
 sync
 blockdev --flushbufs "$DEV" 2>/dev/null || true
+unmount_camera
 
 # --- verify -----------------------------------------------------------------
 if [ "$VERIFY" = 1 ]; then
@@ -127,6 +135,43 @@ else
     info "verification skipped"
 fi
 
+# --- grow the root partition on a larger eMMC -------------------------------
+# After the verify, which needs the eMMC exactly as written. On the partition
+# device itself: e2fsck and resize2fs refuse a mounted filesystem and hold the
+# device exclusively while they work, so the desktop cannot mount it under
+# them.
+GROWN=0
+if [ $((size - bytes)) -gt 1000000000 ]; then
+    e2v=$(e2fsck -V 2>&1 | sed -n '1s/^e2fsck \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
+    if [ -n "$e2v" ] && [ "${e2v% *}" -eq 1 ] && [ "${e2v#* }" -ge 47 ]; then
+        info "growing the root partition into the rest of the $EMMC eMMC"
+        echo ', +' | sfdisk -q --no-reread -N 2 "$DEV" >/dev/null
+        read -r start sectors < <(sfdisk -d "$DEV" |
+            sed -n 's/^[^ ]*2 : start= *\([0-9]*\), size= *\([0-9]*\).*/\1 \2/p') || true
+        [ -n "${sectors:-}" ] || die "could not read the new partition table back"
+        # Make the kernel's partitions match the table just written; it may
+        # still hold the layout the camera had before (re-reading needs
+        # nothing mounted, and makes the desktop auto-mount them again).
+        unmount_camera
+        blockdev --rereadpt "$DEV" 2>/dev/null || partx -u "$DEV" 2>/dev/null || true
+        unmount_camera
+        PART="${DEV}2"
+        sys=/sys/class/block/${PART##*/}
+        [ "$(cat "$sys/start" 2>/dev/null)" = "$start" ] && [ "$(cat "$sys/size" 2>/dev/null)" = "$sectors" ] ||
+            die "the kernel does not see the new $PART (start $start, $sectors sectors); the image is written and verified, grow it on the camera instead (README)"
+        rc=0; e2fsck -fy "$PART" >/dev/null 2>&1 || rc=$?
+        # 1 = fixed: the files a live capture leaves deleted-but-open.
+        [ "$rc" -le 1 ] || die "e2fsck returned $rc on $PART; the image is written and verified, grow it on the camera instead (README)"
+        resize2fs "$PART" >/dev/null 2>&1 || die "resize2fs failed on $PART; check it before booting the camera"
+        e2fsck -fn "$PART" >/dev/null 2>&1 || die "the grown root filesystem on $PART does not check clean"
+        sync
+        info "root partition: $((sectors / 2097152)) GiB, filesystem checked clean"
+        GROWN=1
+    else
+        info "not growing the root partition: this PC's e2fsck is older than 1.47"
+    fi
+fi
+
 echo
 info "DONE: $DEV now holds $(basename "$IMG")"
 cat <<'EOF'
@@ -135,7 +180,7 @@ cat <<'EOF'
   A golden image gives the unit its own name and keys on this first boot
   (allow a minute); see ED-AIC3000_GOLDEN_IMAGE.md for the checks.
 EOF
-if [ $((size - bytes)) -gt 1000000000 ]; then
+if [ $((size - bytes)) -gt 1000000000 ] && [ "$GROWN" = 0 ]; then
     cat <<EOF
 
   This eMMC ($EMMC) is larger than the image: the root partition still ends
